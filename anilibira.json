@@ -1,0 +1,55 @@
+/// <reference path="./online-streaming-provider.d.ts" />
+
+class Provider {
+    api = "https://api.anilibria.tv/v3"
+    
+    getSettings(): Settings {
+        return {
+            episodeServers: ["anilibria-api"],
+            supportsDub: false, // Dub не упоминается в API официальной документации
+        }
+    }
+
+    async search(opts: SearchOptions): Promise<SearchResult[]> {
+        const url = `${this.api}/search_titles?search=${encodeURIComponent(opts.query)}&limit=10`
+        try {
+            const resp = await fetch(url)
+            if (!resp.ok) return []
+            const data = await resp.json()
+            return data.list.map((item: any) => ({
+                id: item.code, // уникальный код
+                title: item.names?.en || item.names?.ru || item.names?.jp || "",
+                url: `${this.api}/title/${item.code}`,
+                subOrDub: "sub" as SubOrDub,
+            }))
+        } catch {
+            return []
+        }
+    }
+
+    async findEpisodes(id: string): Promise<EpisodeDetails[]> {
+        const url = `${this.api}/title/${id}`
+        try {
+            const resp = await fetch(url)
+            if (!resp.ok) return []
+            const data = await resp.json()
+            return data.episodes.map((ep: any) => ({
+                id: `${id}-${ep.series}`, // составной ID
+                number: ep.series,
+                url: ep.series_url || "",
+                title: ep.title || undefined,
+            }))
+        } catch {
+            return []
+        }
+    }
+
+    async findEpisodeServer(episode: EpisodeDetails, _server: string): Promise<EpisodeServer> {
+        // Anilibria API, насколько известно, не предоставляет прямые стримы
+        return {
+            server: "anilibria-api",
+            headers: {},
+            videoSources: [],
+        }
+    }
+}
